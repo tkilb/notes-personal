@@ -1,14 +1,13 @@
 ---
-uid: 4399e96b-d621-4ed2-8a8d-7678e4789a17
-title: Ranger
-kind: guide
+uid: 9328eb37-7269-4263-8c8a-4f2270ba6a8b
+title: _source
+kind: import
 source: adhoc
-date: 2026-11-12
-tags: [bots]
+date: 2026-11-28
+tags: []
 people: []
 related: []
 ---
-
 Primary: Sightliner
 Secondary: Talon
 Armor: Sightliner
