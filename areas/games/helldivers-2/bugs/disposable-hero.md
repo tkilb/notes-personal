@@ -14,10 +14,10 @@ Faction: Terminids
 Description:
 
 Primary: Eruptor
-Secondary: Ultimatum
-Armor: Any
-Throwable: Giga
-Stratagem-1: Bullet Storm
-Stratagem-2: EAT
-Stratagem-3: Matilda
+Secondary: Talon
+Armor: Free Spirit
+Throwable: Dynamite
+Stratagem-1: 500KG
+Stratagem-2: Bullet Storm
+Stratagem-3: EAT
 Stratagem-4: Andy
