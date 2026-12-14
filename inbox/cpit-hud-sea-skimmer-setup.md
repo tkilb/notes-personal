@@ -1,3 +1,13 @@
+---
+uid: 549a0e95-bf0d-4f34-bc46-77fdec4db681
+title: cpit-hud-sea-skimmer-setup
+kind: ""
+source: ""
+date: ""
+tags: []
+people: []
+related: []
+---
 # Nuclear Option Sea-Skimmer Setup (`cpit` + `cpit-hud`)
 
 Follow-up steps to finish setting up the closed-loop 10 m sea-skimmer altitude hold once back at the gaming rig.
