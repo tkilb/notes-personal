@@ -21,6 +21,7 @@ Use this runbook when the **Thrustmaster T-LCM Sim Pedals** (`044f:b371`) fail t
 - Because the hub is self-powered, the pedals never lose VBUS power across shutdown/reboot and can stall during UEFI → Linux xHCI handoff, causing two failure modes in `journalctl -b -k`:
   1. **Full enumeration failure:** `device descriptor read/64, error -32`, `Device not responding to setup address` (`-71`), `unable to enumerate USB device`.
   2. **Partial enumeration / HID probe failure:** `044f:b371` appears in `lsusb`, but `usbhid 1-1.1.1:1.0: probe with driver usbhid failed with error -32` so no `/dev/input/by-id/usb-Thrustmaster_Sim_Pedals-event-if00` device is created.
+  3. **Zombie enumeration:** `/dev/input/event*` is created after boot errors, but the first time an app (e.g. Steam) opens it, `usbhid` triggers `usb_reset_device()` which fails with `-71`/`-32` and disconnects the pedals.
 
 ---
 
@@ -31,11 +32,10 @@ Managed in `~/.dotfiles`:
 - Imported automatically by `~/.dotfiles/ansible/playbooks/arch/linux-box.yaml`
 
 What it configures:
-1. **GRUB (`usbcore.old_scheme_first=1`)**: Added to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and regenerated via `grub-mkconfig -o /boot/grub/grub.cfg` so Linux uses an 8-byte initial descriptor read first.
+1. **GRUB (`usbcore.old_scheme_first=1` + `usbhid.quirks=0x044f:0xb371:0x0008`)**: Added to `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub` and regenerated via `grub-mkconfig -o /boot/grub/grub.cfg` so Linux uses an 8-byte initial descriptor read first and skips `GET_REPORT` (`HID_QUIRK_NOGET`, needed on the kernel cmdline since `usbhid` is built-in on Arch).
 2. **Boot-time USB port power-cycle (`tlcm-usb-reset.service`)**:
    - Installs `/usr/local/sbin/tlcm-usb-reset` and enables `/etc/systemd/system/tlcm-usb-reset.service`.
-   - Exits immediately if `/dev/input/by-id/usb-Thrustmaster_Sim_Pedals-event-if00` already exists.
-   - Otherwise locates `044f:b371`'s parent hub port dynamically (if partially enumerated) or falls back to `1-1.1-port1`, and power-cycles sysfs `disable` (`1` → `sleep 3` → `0`) up to 3 times without affecting other ports on the hub.
+   - Always performs at least one clean post-boot power-cycle (`disable` `1` → `sleep 3` → `0`, up to 3 attempts) to clear any zombie boot state, locating `044f:b371`'s parent hub port dynamically or falling back to `1-1.1-port1` without affecting other ports on the hub.
 
 ### Apply / Re-apply (Fresh Reformat or Port Move)
 
