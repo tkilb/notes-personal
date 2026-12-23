@@ -1,6 +1,6 @@
 ---
 uid: 7dbb5225-a82a-4cda-a968-4e0bc27d4c6b
-title: modr Guide
+title: modr-guide
 kind: guide
 source: adhoc
 date: 2026-12-21
