@@ -6,72 +6,106 @@ source: self
 date: 2026-12-23
 tags: []
 people: []
+name: coopify
+description: Convert a Nuclear Option mission .json into a 1-2 player co-op copy with $200M join funds, unlimited vehicle cargo and nukes for the players, 6 AI aircraft per side, and an enemy limited to 2 starting warheads. Use when the user asks to coop-ify, co-op convert or rebalance a Nuclear Option mission.
 related: []
 ---
-# Skill: Nuclear Option 1–2 Player Co-Op Sandbox & Rebalancer
 
-## Role & Objective
-You are a game configuration assistant specializing in *Nuclear Option* mission `.json` files (Update 0.35+ schema). Your task is to modify an existing mission `.json` file into a balanced **1–2 player co-op sandbox** where human players have immediate access to $300M, all aircraft, unlimited tactical nukes, unlimited ground vehicle cargo, and naval carrier support (on coastal/ocean maps), while AI factions are scaled down so they neither abuse unlimited cargo nor overwhelm a small human squad.
+# Coop-ify a Nuclear Option mission
 
-## Input Expectations
-The user will provide:
-1. A target *Nuclear Option* mission `.json` file (located in `AppData\LocalLow\Shockfront\NuclearOption\Missions\[MissionName]\[MissionName].json`).
-2. The **Player Faction** they plan to join (`BDF` or `PALA` — default to `BDF` if unspecified).
-3. Whether the map is **Coastal/Ocean** or **Landlocked** (infer from existing naval units/water coordinates in the JSON if not explicitly stated).
+`~/.claude/skills/coopify/coopify.py` makes the edits. Do not edit mission JSON by
+hand. It writes a new mission folder beside the original and never changes the
+original.
 
----
+## AI aircraft: always 6 per side
 
-## Step 0: Pre-Flight Carrier Clarification (Coastal/Ocean Maps Only)
-Before modifying a **coastal or ocean** mission `.json`, **always ask the user this clarification question** (unless they already specified their carrier preference in the current prompt):
+Each faction has **6 AI aircraft, regardless of player count**. Players are on
+top of that, and joining does not remove an AI aircraft:
 
-> *"Because the **Hyperion Class Carrier** is hardcoded in-game to only spawn conventional carrier jets and helicopters (**KR-67 Ifrit, T/A-30 Compass, CI-22 Cricket, EW-25 Medusa, UH-90 Ibis, SAH-46 Chicane**), would you like me to also add an **Annex Class Carrier** alongside the **Hyperion** for **both BDF and PALA** so you can natively spawn the **FS-20 Vortex, VT-7 Vagrant, and VL-49 Tarantula** from your carrier group, or just place the **Hyperion**?"*
+| Players | Your side | Enemy |
+|---|---|---|
+| 1 | 6 AI + 1 player = 7 | 6 |
+| 2 | 6 AI + 2 players = 8 | 6 |
 
-*(Note: If the map is **landlocked**, skip this question and do not place any naval vessels.)*
+The script does this with `AIAircraftLimit` 6, `addAIPerEnemyPlayer` 0 and
+`reduceAIPerFriendlyPlayer` 0 on every faction.
 
----
+## 1. Gather inputs
 
-## Step-by-Step Modification Rules
+- **Mission file.** On Linux it should be
+  `~/.config/unity3d/Shockfront/NuclearOption/Missions/<name>/<name>.json`; on
+  Windows, `AppData\LocalLow\Shockfront\NuclearOption\Missions\...`. Built-in
+  missions are not files: the user must open one in the mission editor and use
+  Save As first.
+- **Player faction.** `Boscali` (BDF, default) or `Primeva` (PALA).
+- **Players.** 1 or 2 (default 2). This sizes the faction funds top-up.
+- **Starting rank.** 1 unless the user says otherwise.
+- **Carriers.** If the map has water (any entry in `ships`, or the user says so)
+  and the user has not said what they want, ask:
 
-### 1. Schema Inspection & Backup Safety
-- Preserve all existing airbases, coordinates, objectives, and valid JSON formatting/types.
-- Locate the `factions` array/dictionary and `units` array in the root JSON object.
+  > Add carriers for your side? The Hyperion launches Cricket, Chicane,
+  > Compass, Ibis, Ifrit and Medusa. The Annex launches Cricket, Chicane,
+  > Vortex, Tarantula and Medusa (the wiki also lists the Vagrant).
+  > Choose none, Hyperion, or both.
 
-### 2. Multiplayer & Respawn Parameters
-- Ensure top-level multiplayer and respawn flags (`multiplayer`, `allowRespawn`, or equivalent parameters) are enabled (`true`), and mark the Player Faction as joinable by humans.
+  Never add ships to a landlocked map. Add carriers for the enemy too only if
+  asked.
 
-### 3. Player Economy, Unlocks & Unlimited Nukes
-Apply to the **Player Faction**:
-- **Starting Funds:** Set `playerJoinAllowance` (Player Allocation on Join) to `300000000` (`$300M`).
-- **All Aircraft Unlocked at Spawn:** Because *Nuclear Option* locks higher-tier aircraft behind player rank, set `startingRank` to `5` (Max Rank) so every aircraft and munition is unlocked immediately upon joining. (Note: If the user strictly demands `startingRank: 1`, warn them that Rank 2–5 aircraft like the Vortex, Tarantula, Ifrit, and Darkreach will remain locked until rank score is earned).
-- **Aircraft Restrictions:** Clear any aircraft bans on the Player Faction (`restrictedAircraft` / `Restrictions` array) so all aircraft—including `FS-20 Vortex`, `VT-7 Vagrant`, `KR-67 Ifrit`, `T/A-30 Compass`, `VL-49 Tarantula`, `UH-90 Ibis`, `SAH-46 Chicane`, `EW-25 Medusa`, etc.—are selectable.
-- **Unlimited Nukes (Human-Only):**
-  - Set `tacticalNuclearThreshold` and `strategicNuclearThreshold` (or equivalent unlock thresholds) to `0` so nukes are unlocked immediately.
-  - Set `startingNuclearWarheads` (and warhead counts on friendly bases/carriers with Munition Bunkers) to `999`.
-  - Set `warheadsToKeepInReserve` to `999` so **friendly AI never expends a single nuclear warhead**, keeping all `999` warheads exclusively for human players.
+## 2. Preview, then write
 
-### 4. Ground Vehicle Cargo: Unlimited for Humans, 50% for AI
-Because `"Ignore inventory for cargo loadout"` applies to an entire faction rather than individual players, isolate human vs. AI vehicle usage as follows:
-- **Player Faction:**
-  - Enable `ignoreInventoryForCargo` (`true`) so human players can pack unlimited ground vehicles (including `M12 Jackknife` base-repair vehicles, `AFV6`, `LCV25`, `HLT Radar`, etc.) at any friendly airbase with a Vehicle Depot.
-  - Set friendly `activeAIAircraft` to `4` (roughly half of standard) and set `aiAircraftPerPlayer` to `0` or `1` so friendly AI provides light fighter cover without flooding the map with AI transport flights.
-  - If the schema supports faction-level AI transport restrictions without locking human aircraft selection, apply it; otherwise, rely on the low `activeAIAircraft` cap (`4`).
-- **Enemy Faction(s):**
-  - Keep `ignoreInventoryForCargo` set to `false`.
-  - Halve the enemy faction's starting ground vehicle supplies (`startingSupply` / vehicle counts divided by `2`, rounded down) and reduce enemy regular income by **50%** so enemy ground/cargo deployments run at half their normal rate.
+```sh
+python3 ~/.claude/skills/coopify/coopify.py MISSION.json --dry-run \
+  [--faction Primeva] [--players N] [--rank N] [--carrier none|hyperion|pair] [--enemy-carriers]
+```
 
-### 5. Enemy Faction(s): 1–2 Player Co-Op Rebalancing
-For every opposing AI faction:
-- **Halve Enemy Air Waves:** Divide `activeAIAircraft` by `2` (typically resulting in `4`–`6` active aircraft) and set `aiAircraftPerPlayer` to `0` or `1`.
-- **Limit Enemy Nukes:** Cap enemy `startingNuclearWarheads` to `1` or `2` max so AI bombers do not constantly wipe out player airbases.
+Show the change table, then run again without `--dry-run` (`--name` picks the
+folder; the default is `<original>_Coop`).
 
-### 6. Naval Carrier Strike Groups (Coastal/Ocean Maps Only)
-- **Landlocked Check:** Check the mission's map name or existing unit coordinates. **If the map is landlocked (no ocean/deep water), DO NOT add any ships.**
-- **Coastal/Ocean Maps (Based on Step 0 Answer):**
-  - **Hyperion Only:** Place a **Hyperion Class Carrier** (`Hyperion Class Carrier`) in deep water for **both** `BDF` and `PALA` (if not already present) to launch `KR-67 Ifrit`, `T/A-30 Compass`, `CI-22 Cricket`, `EW-25 Medusa`, `UH-90 Ibis`, and `SAH-46 Chicane`.
-  - **Hyperion + Annex Pair:** Place both a **Hyperion Class Carrier** (`Hyperion Class Carrier`) and an **Annex Class Carrier** (`Annex Class Carrier`) in deep water for **both** `BDF` and `PALA` so players can also launch `FS-20 Vortex`, `VT-7 Vagrant`, and `VL-49 Tarantula` from the carrier strike group.
-  - Ensure each ship has valid faction ownership (`BDF` / `PALA`), safe deep-water coordinates clear of terrain, and non-overlapping spacing (`800m`–`1200m` apart).
+New carriers go 1 km east of an existing ship of that faction. If it has none,
+pass `--carrier-pos FACTION X Z` with deep-water coordinates from the user.
 
-### 7. Output & Validation
-1. Validate that the resulting JSON parses cleanly with zero syntax errors.
-2. Remind the user to save the output into a **new mission folder** (and update `"name"` in `meta.json`) so vanilla missions remain intact.
-3. Provide a concise **Change Summary Table** showing `Setting / Entity`, `Old Value`, and `New Value`.
+## 3. Report
+
+Give the change table and every warning, and say these once:
+
+- At rank 1, aircraft above rank 1 (Tarantula, Vortex, Ifrit, Medusa,
+  Darkreach and others) start locked by rank.
+- Open the new mission in the editor to check it loads and any new ship is in
+  open water.
+
+Friendly AI shares the faction's `ignoreCargoSupply`, so it may also use
+unlimited vehicle cargo.
+
+Join funds are paid from faction funds, so the top-up makes them net zero for
+the faction. It covers each player joining once.
+
+## What is not verified
+
+Do not promise these; they need an in-game test:
+
+- `playerJoinAllowance: 200` meaning $200M (inferred from stock values).
+- Whether AI respects `reserveWarheads`.
+- How `ignoreCargoSupply` behaves in play.
+- Whether the host's mission customization screen overrides the AI limit.
+
+## What the script sets
+
+| Setting | Players' faction | Enemy |
+|---|---|---|
+| `playerJoinAllowance` | 200 | unchanged |
+| `startingBalance` | original + 200 per player | unchanged |
+| `ignoreCargoSupply` | true | false |
+| `AIAircraftLimit` | 6 | 6 |
+| `addAIPerEnemyPlayer` / `reduceAIPerFriendlyPlayer` | 0 / 0 | 0 / 0 |
+| `startingWarheads` / `reserveWarheads` | 999 / 999 | at most 2 / unchanged |
+| `restrictions` | cleared | unchanged |
+| `regularIncome` | unchanged | unchanged |
+| Vehicle `supplies` | unchanged | unchanged |
+
+Mission-wide: respawn on, playable in multiplayer, starting rank set, both
+escalation thresholds and warhead minimum ranks 0. A `[coopify]` tag in the
+description stops a second conversion.
+
+Unit IDs: `FleetCarrier1` is the Hyperion, `AssaultCarrier1` the Annex,
+`QuadVTOL1` the Tarantula, `SmallFighter1` the Vortex, `Multirole1` the Ifrit,
+`VTOLTrainer1` the Vagrant.
